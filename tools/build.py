@@ -10,7 +10,7 @@ GitHub cannot style a README, so the page is a column of pictures. Two things de
 - A browser redraws a whole picture for every frame if anything in it moves. So the big still parts are pictures of their own.
 - Pictures that touch show a hairline between them at some screen scalings. So every cut runs through a clear gap between two panes.
 
-    header.py     the blue at the top with the greeting
+    header.py     the terminal pane at the top with the greeting
     drawings.py   a drawing for each project
     motion.py     the loops, as CSS inside the pictures
     lettering.py  text as outlines
@@ -70,9 +70,9 @@ PROJECTS = [
 ]
 
 
-def glass(x: float, y: float, w: float, h: float) -> str:
+def glass(x: float, y: float, w: float, h: float, r: float = 18) -> str:
     """A pane: a tint that lets the light behind it through, a sheen from the upper left, and a rim that catches it."""
-    box = f'x="{x + .5:g}" y="{y + .5:g}" width="{w - 1:g}" height="{h - 1:g}" rx="18"'
+    box = f'x="{x + .5:g}" y="{y + .5:g}" width="{w - 1:g}" height="{h - 1:g}" rx="{r:g}"'
     return (f'<rect {box} fill="#0a1730" fill-opacity=".62"/><rect {box} fill="url(#glass)"/><rect {box} fill="url(#sheen)"/>'
             f'<rect {box} fill="none" stroke="url(#edge)" stroke-width="1.2"/>'
             f'<rect x="{x + 22:g}" y="{y - 2.2:g}" width="{w * .6:g}" height="6" rx="3" fill="url(#glint)" fill-opacity=".2"/><rect x="{x + 22:g}" y="{y:g}" width="{w * .6:g}" height="1.7" fill="url(#glint)"/>')
@@ -234,19 +234,17 @@ def row(name: str, cards: list[tuple[float, float]], h: float, art: str, lights:
     return {"name": name, "box": (EDGE, -GAP / 2, W - 2 * EDGE, h + GAP), "art": ground + art + grit, "defs": pools}
 
 
-def panel(name: str, h: float, art: str, lights: list[tuple], above: float, below: float) -> dict:
+def panel(name: str, h: float, art: str, lights: list[tuple], above: float, below: float, frame: bool = True) -> dict:
     """A still piece of the board with rounded corners, as wide as the page."""
     body = (f'<g clip-path="url(#{name}-page)"><rect width="{W}" height="{h:g}" fill="{NIGHT}"/>{"".join(light(*v) for v in lights)}{art}<rect width="{W}" height="{h:g}" fill="url(#grain)"/></g>'
-            f'<rect x=".6" y=".6" width="{W - 1.2}" height="{h - 1.2:g}" rx="19.4" fill="none" stroke="#8fb9f2" stroke-opacity=".22" stroke-width="1.2"/>')
+            + (f'<rect x=".6" y=".6" width="{W - 1.2}" height="{h - 1.2:g}" rx="19.4" fill="none" stroke="#8fb9f2" stroke-opacity=".22" stroke-width="1.2"/>' if frame else ""))
     return {"name": name, "box": (0, -above, W, h + above + below), "art": body, "defs": [f'<clipPath id="{name}-page"><rect width="{W}" height="{h:g}" rx="20"/></clipPath>']}
 
 
 def sheets(data: dict) -> list[dict]:
     """The pictures of the page, from the top down."""
-    scene_defs, scene = header.header(EDGE)
-
     # Who
-    y = header.H + 72
+    y = header.FOOT + 108
     head, last = paragraph(EDGE, y, HEAD, 58, 520, "display", leading=1.04)
     text, last = paragraph(EDGE, last + 56, SUMMARY, 21.5, 540, fill=INK, leading=1.48)
     rows = [y - 34 + k * (last - y + 28) / (len(FIELDS) - 1) for k in range(len(FIELDS))]
@@ -255,10 +253,10 @@ def sheets(data: dict) -> list[dict]:
     turn, fro = W - EDGE - 60, EDGE + width(words, 44, "display") + 28
     # The line from the heading leaves the panel towards the projects
     lead = current(f"M{fro:.0f} {y - 14}H{turn - 18}L{turn} {y + 4}V{tall + 10}")
-    art = scene + head + text + fan(header.H - 40, rows, 716, 762) + "".join(say(790, r + 7, f, 21.5, "body", INK) for r, f in zip(rows, FIELDS)) + say(EDGE, y, words, 44, "display") + lead
+    art = glass(0, 0, W, tall, 19.5) + header.header(EDGE, W - EDGE) + head + text + fan(header.FOOT, rows, 716, 762) + "".join(say(790, r + 7, f, 21.5, "body", INK) for r, f in zip(rows, FIELDS)) + say(EDGE, y, words, 44, "display") + lead
     # Panels are wider than the rows of cards inside their pictures, so the same gap is a little more there
     half_gap = GAP / 2 * W / (W - 2 * EDGE)
-    page = [panel("top", tall, art, [(turn, tall, 420, 200, "a", .8)], 0, half_gap)]
+    page = [panel("top", tall, art, [(900, 130, 620, 380, "a", .8), (160, tall - 60, 480, 330, "b"), (turn, tall, 420, 200, "a", .6)], 0, half_gap, frame=False)]
 
     # What
     first, *middle, final = PROJECTS
@@ -299,13 +297,13 @@ def sheets(data: dict) -> list[dict]:
         gradient("across", [(0, "#2f7df6", 1), (1, "#a9d8ff", 1)]),
         gradient("bar", [(0, "#8cc8ff", 1), (1, "#2468dc", 1)], 'x1="0" y1="0" x2="0" y2="1"'),
         gradient("bar-peak", [(0, "#f4faff", 1), (.5, "#8cc8ff", 1), (1, "#2f7df6", 1)], 'x1="0" y1="0" x2="0" y2="1"'),
-        gradient("fall", [(0, "#8fc8ff", 0), (.22, "#8fc8ff", .8), (1, "#eef8ff", 1)], f'gradientUnits="userSpaceOnUse" x1="0" y1="{header.H - 40}" x2="0" y2="{rows[-1]:g}"'),
+        gradient("fall", [(0, "#5a94e6", .7), (.3, "#8fc8ff", .85), (1, "#eef8ff", 1)], f'gradientUnits="userSpaceOnUse" x1="0" y1="{header.FOOT}" x2="0" y2="{rows[-1]:g}"'),
         f'<pattern id="grain" width="128" height="128" patternUnits="userSpaceOnUse"><image width="128" height="128" href="data:image/png;base64,{grain()}"/></pattern>',
     ]
     for one in page:
         x, y, w, h = one["box"]
         needed = set(re.findall(r'#([\w-]+)', one["art"]))
-        kept = "".join(d for d in [*defs, *one["defs"]] if re.search(r'id="([^"]+)"', d)[1] in needed) + (scene_defs if one["name"] == "top" else "")
+        kept = "".join(d for d in [*defs, *one["defs"]] if re.search(r'id="([^"]+)"', d)[1] in needed)
         one["svg"] = f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:g}" height="{h:.2f}" viewBox="{x:g} {y:.2f} {w:g} {h:.2f}">{reel.style(one["art"])}<defs>{kept}</defs>{one["art"]}</svg>\n'
     return page
 

@@ -1,4 +1,4 @@
-"""The top of the page: one blue running from night to ice, and the greeting glowing on it."""
+"""The top of the page: a dim terminal pane with the greeting, in the same glass as the drawings of the projects."""
 
 import base64
 import io
@@ -6,41 +6,38 @@ import io
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from lettering import FONT, STYLES, UPM, say, shape, width
+from drawings import pane
+from lettering import STYLES, font_file, say, width
 
-W, H = 1200, 420
-WORDS, STYLE = "Yogeshwar>hello!", "display"
+WHO, LINES = "Yogeshwar", ["Hello", "Welcome to my GitHub!"]
+WORDS = " ".join(f"{WHO}>{line}" for line in LINES)
+SIZE, LEAD = 29, 48
+TOP, TALL = 48, 152          # the pane
+FOOT = TOP + TALL
 
 
-def glow(x: float, y: float, size: float, layers: list[tuple[float, str, float]], small: int) -> str:
-    """The light around the letters, blurred ahead of time into a small picture. A live blur would be worked out again whenever the page scrolls."""
-    weight, wide, _ = STYLES[STYLE]
-    face = ImageFont.truetype(str(FONT), round(size))
-    face.set_variation_by_axes([wide, weight])
-    mask = Image.new("L", (W, H), 0)
+def glow(x: float, y: float, w: int, h: int, at: list[tuple[float, float, str]], spread: float, colour: str, power: float) -> str:
+    """Faint light around the letters, blurred ahead of time into a small picture."""
+    face = ImageFont.truetype(str(font_file("mono")), SIZE)
+    face.set_variation_by_axes([STYLES["mono"][0]])
+    mask = Image.new("L", (w, h), 0)
     draw = ImageDraw.Draw(mask)
-    glyphs, _ = shape(WORDS, STYLE)
-    assert len(glyphs) == len(WORDS)
-    for letter, (_, pen) in zip(WORDS, glyphs):
-        draw.text((x + pen * size / UPM, y), letter, font=face, fill=255, anchor="ls")
-    rgb, a = np.zeros((H, W, 3)), np.zeros((H, W, 1))
-    for spread, colour, power in layers:
-        k = np.clip(np.asarray(mask.filter(ImageFilter.GaussianBlur(spread)), dtype=float)[..., None] / 255 * power, 0, 1)
-        c = np.array([int(colour[i:i + 2], 16) for i in (1, 3, 5)], dtype=float)
-        rgb, a = c * k + rgb * (1 - k), k + a * (1 - k)
-    out = np.dstack([np.where(a > 0, rgb / np.maximum(a, 1e-6), 0), a * 255]).round().astype(np.uint8)
+    for tx, ty, words in at:
+        draw.text((tx - x, ty - y), words, font=face, fill=255, anchor="ls")
+    a = np.asarray(mask.filter(ImageFilter.GaussianBlur(spread)), dtype=float) * power
+    rgb = np.full((h, w, 3), [int(colour[i:i + 2], 16) for i in (1, 3, 5)], dtype=float)
     buf = io.BytesIO()
-    Image.fromarray(out, "RGBA").resize((W // small, H // small), Image.LANCZOS).save(buf, "WEBP", quality=88, alpha_quality=95, method=6)
-    return f'<image width="{W}" height="{H}" preserveAspectRatio="none" href="data:image/webp;base64,{base64.b64encode(buf.getvalue()).decode()}"/>'
+    Image.fromarray(np.dstack([rgb, a.clip(0, 255)]).round().astype(np.uint8), "RGBA").resize((w // 2, h // 2), Image.LANCZOS).save(buf, "WEBP", quality=80, alpha_quality=90, method=6)
+    return f'<image x="{x:g}" y="{y:g}" width="{w}" height="{h}" href="data:image/webp;base64,{base64.b64encode(buf.getvalue()).decode()}"/>'
 
 
-def header(edge: float) -> tuple[str, str]:
-    """Defs and drawing."""
-    size = 1000 / width(WORDS, 1, STYLE)
-    y = 250
-    stops = [(0, "#050a14"), (.2, "#081634"), (.42, "#0d2a66"), (.62, "#1549ae"), (.79, "#2a74ec"), (.92, "#7dbcff"), (1, "#d5eaff")]
-    defs = ('<linearGradient id="h-blue" gradientUnits="userSpaceOnUse" x1="120" y1="560" x2="1130" y2="-190">' + "".join(f'<stop offset="{o:g}" stop-color="{c}"/>' for o, c in stops) + "</linearGradient>"
-            '<linearGradient id="h-foot" x1="0" y1="0" x2="0" y2="1">' + "".join(f'<stop offset="{t:g}" stop-color="#050a14" stop-opacity="{t * t * (3 - 2 * t):.3f}"/>' for t in (k / 12 for k in range(13))) + "</linearGradient>")
-    art = (f'<rect width="{W}" height="{H - 10}" fill="url(#h-blue)"/><rect y="20" width="{W}" height="{H - 20}" fill="url(#h-foot)"/>'
-           + glow(edge, y, size, [(34, "#2f86ff", 1.25), (12, "#3f97ff", .9), (4, "#7dbcff", .5)], 2) + say(edge, y, WORDS, size, STYLE, "#f6fbff"))
-    return defs, art
+def header(left: float, right: float) -> str:
+    x, y = left + 34, TOP + 64
+    out = [f'<rect x="{left:g}" y="{TOP}" width="{right - left:g}" height="{TALL}" rx="10" fill="#040a18" fill-opacity=".5"/>', pane(left, TOP, right - left, TALL)]
+    out.append(glow(left + 4, TOP + 4, 760, TALL - 8, [(x, y + k * LEAD, f"{WHO}>{line}") for k, line in enumerate(LINES)], 9, "#2f7df6", 1.1))
+    for k, line in enumerate(LINES):
+        ly, a, b = y + k * LEAD, width(WHO, SIZE, "mono"), width(WHO + ">", SIZE, "mono")
+        out += [say(x, ly, WHO, SIZE, "mono", "#8bbcf7"), say(x + a, ly, ">", SIZE, "mono", "#9fb6d6"), say(x + b, ly, line, SIZE, "mono", "#cfdef2")]
+    end = x + width(f"{WHO}>{LINES[-1]}", SIZE, "mono")
+    out.append(f'<rect x="{end + 6:.1f}" y="{y + (len(LINES) - 1) * LEAD - 23:g}" width="14" height="29" fill="#8cc4ff" fill-opacity=".75"/>')
+    return "".join(out)
