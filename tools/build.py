@@ -4,13 +4,13 @@
     python tools/fetch_metrics.py   # refresh tools/metrics.json from GitHub (optional)
     python tools/build.py
 
-The look of the portfolio: a processor on a dark blue board, white and ice-blue light, glass panes. The drawings of the projects move.
+The look of the portfolio: dark blue, white and ice-blue light, glass panes. The drawings of the projects move.
 GitHub cannot style a README, so the page is a column of pictures. Two things decide where it is cut:
 
 - A browser redraws a whole picture for every frame if anything in it moves. So the big still parts are pictures of their own.
 - Pictures that touch show a hairline between them at some screen scalings. So every cut runs through a clear gap between two panes.
 
-    board.py      the processor with the name on it
+    header.py     the blue at the top with the greeting
     drawings.py   a drawing for each project
     motion.py     the loops, as CSS inside the pictures
     lettering.py  text as outlines
@@ -28,8 +28,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-import board
 import drawings
+import header
 from drawings import INK, QUIET, current, rect
 from lettering import paragraph, say, width
 from motion import reel
@@ -243,10 +243,10 @@ def panel(name: str, h: float, art: str, lights: list[tuple], above: float, belo
 
 def sheets(data: dict) -> list[dict]:
     """The pictures of the page, from the top down."""
-    scene_defs, scene = board.board()
+    scene_defs, scene = header.header(EDGE)
 
     # Who
-    y = board.H + 72
+    y = header.H + 72
     head, last = paragraph(EDGE, y, HEAD, 58, 520, "display", leading=1.04)
     text, last = paragraph(EDGE, last + 56, SUMMARY, 21.5, 540, fill=INK, leading=1.48)
     rows = [y - 34 + k * (last - y + 28) / (len(FIELDS) - 1) for k in range(len(FIELDS))]
@@ -255,7 +255,7 @@ def sheets(data: dict) -> list[dict]:
     turn, fro = W - EDGE - 60, EDGE + width(words, 44, "display") + 28
     # The line from the heading leaves the panel towards the projects
     lead = current(f"M{fro:.0f} {y - 14}H{turn - 18}L{turn} {y + 4}V{tall + 10}")
-    art = scene + head + text + fan(board.H - 40, rows, 716, 762) + "".join(say(790, r + 7, f, 21.5, "body", INK) for r, f in zip(rows, FIELDS)) + say(EDGE, y, words, 44, "display") + lead
+    art = scene + head + text + fan(header.H - 40, rows, 716, 762) + "".join(say(790, r + 7, f, 21.5, "body", INK) for r, f in zip(rows, FIELDS)) + say(EDGE, y, words, 44, "display") + lead
     # Panels are wider than the rows of cards inside their pictures, so the same gap is a little more there
     half_gap = GAP / 2 * W / (W - 2 * EDGE)
     page = [panel("top", tall, art, [(turn, tall, 420, 200, "a", .8)], 0, half_gap)]
@@ -299,7 +299,7 @@ def sheets(data: dict) -> list[dict]:
         gradient("across", [(0, "#2f7df6", 1), (1, "#a9d8ff", 1)]),
         gradient("bar", [(0, "#8cc8ff", 1), (1, "#2468dc", 1)], 'x1="0" y1="0" x2="0" y2="1"'),
         gradient("bar-peak", [(0, "#f4faff", 1), (.5, "#8cc8ff", 1), (1, "#2f7df6", 1)], 'x1="0" y1="0" x2="0" y2="1"'),
-        gradient("fall", [(0, "#8fc8ff", 0), (.22, "#8fc8ff", .8), (1, "#eef8ff", 1)], f'gradientUnits="userSpaceOnUse" x1="0" y1="{board.H - 40}" x2="0" y2="{rows[-1]:g}"'),
+        gradient("fall", [(0, "#8fc8ff", 0), (.22, "#8fc8ff", .8), (1, "#eef8ff", 1)], f'gradientUnits="userSpaceOnUse" x1="0" y1="{header.H - 40}" x2="0" y2="{rows[-1]:g}"'),
         f'<pattern id="grain" width="128" height="128" patternUnits="userSpaceOnUse"><image width="128" height="128" href="data:image/png;base64,{grain()}"/></pattern>',
     ]
     for one in page:
@@ -313,7 +313,7 @@ def sheets(data: dict) -> list[dict]:
 def readme(data: dict, page: list[dict]) -> str:
     says = {p["title"].lower(): f"{p['title']}: {p['text']} {p['figure']} {p['means'].rstrip('.')}." for p in PROJECTS}
     says["anw"] = says.pop(PROJECTS[-1]["title"].lower())
-    alt = {"top": f"Yogeshwar S. {HEAD}. {SUMMARY} Fields: {', '.join(FIELDS)}. Top projects.",
+    alt = {"top": f"{header.WORDS} {HEAD}. {SUMMARY} Fields: {', '.join(FIELDS)}. Top projects.",
            "metrics": f"Metrics: {data['contributions']} contributions in the last 12 months, {data['commits']} commits, {data['pull_requests']} pull requests, {data['public_repos']} public repositories."}
     # align="top" closes the gap that a line of text would leave under each strip
     images = "".join(f'<img src="assets/{s["name"]}.svg" width="100%" align="top" alt="{escape(alt.get(s["name"]) or " ".join(says[n] for n in s["name"].split("-")))}">' for s in page)
