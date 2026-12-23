@@ -5,18 +5,25 @@ from pathlib import Path
 
 import uharfbuzz as hb
 
-FONT = Path(__file__).resolve().parent / "fonts" / "InstrumentSans.ttf"
-FACE = hb.Face(hb.Blob.from_file_path(str(FONT)))
-UPM = FACE.upem
+FONTS = Path(__file__).resolve().parent / "fonts"
+UPM = 1000
 
 # style -> (weight, width, tracking in thousandths of an em), as on the portfolio
-STYLES = {"display": (560, 82, -20), "head": (560, 86, -14), "body": (420, 94, 0), "strong": (560, 94, 0), "figure": (540, 80, -22)}
+STYLES = {"display": (560, 82, -20), "head": (560, 86, -14), "body": (420, 94, 0), "strong": (560, 94, 0), "figure": (540, 80, -22),
+          "mono": (400, None, 0)}
+
+
+def font_file(style: str) -> Path:
+    return FONTS / ("JetBrainsMono.ttf" if style == "mono" else "InstrumentSans.ttf")
+
 
 @lru_cache
 def font(style: str) -> hb.Font:
     weight, width, _ = STYLES[style]
-    f = hb.Font(FACE)
-    f.set_variations({"wght": weight, "wdth": width})
+    face = hb.Face(hb.Blob.from_file_path(str(font_file(style))))
+    assert face.upem == UPM
+    f = hb.Font(face)
+    f.set_variations({"wght": weight} | ({"wdth": width} if width else {}))
     return f
 
 
