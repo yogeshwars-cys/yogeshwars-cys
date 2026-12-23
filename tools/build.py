@@ -4,7 +4,7 @@
     python tools/fetch_metrics.py   # refresh tools/metrics.json from GitHub (optional)
     python tools/build.py
 
-The look of the portfolio: dark blue, white and ice-blue light, glass panes. The drawings of the projects move.
+The look of the portfolio: dark blue, white and ice-blue light, glass panes. The drawings of the projects move, and the cursor blinks.
 GitHub cannot style a README, so the page is a column of pictures. Two things decide where it is cut:
 
 - A browser redraws a whole picture for every frame if anything in it moves. So the big still parts are pictures of their own.
